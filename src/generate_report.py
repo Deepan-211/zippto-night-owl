@@ -50,8 +50,8 @@ def styled_table(data: list[list], col_widths: list[float] | None = None, font_s
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("LEFTPADDING", (0, 0), (-1, -1), 5),
         ("RIGHTPADDING", (0, 0), (-1, -1), 5),
-        ("TOPPADDING", (0, 0), (-1, -1), 4),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING", (0, 0), (-1, -1), 3),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
     ]))
     return t
 
@@ -66,18 +66,18 @@ def build_city_exp_bar_chart(ue_night_exp: pd.DataFrame) -> Drawing:
         ctrl_vals.append(float(sub.loc["control", "cm_after_city_store_per_order"]))
         free_vals.append(float(sub.loc["free_delivery", "cm_after_city_store_per_order"]))
 
-    d = Drawing(175 * mm, 52 * mm)
-    title = String(0, 47 * mm, "Night Contribution Margin / Order: Control (Rs 25 Fee) vs. Free Delivery", fontName="Helvetica-Bold", fontSize=9, fillColor=INK)
+    d = Drawing(175 * mm, 42 * mm)
+    title = String(0, 38 * mm, "Night Contribution Margin / Order: Control (Rs 25 Fee) vs. Free Delivery", fontName="Helvetica-Bold", fontSize=8.5, fillColor=INK)
     d.add(title)
-    leg_ctrl = String(115 * mm, 47 * mm, "■ Control", fontName="Helvetica-Bold", fontSize=7.5, fillColor=TEAL)
-    leg_free = String(140 * mm, 47 * mm, "■ Free Delivery", fontName="Helvetica-Bold", fontSize=7.5, fillColor=AMBER)
+    leg_ctrl = String(118 * mm, 38 * mm, "■ Control", fontName="Helvetica-Bold", fontSize=7.2, fillColor=TEAL)
+    leg_free = String(142 * mm, 38 * mm, "■ Free Delivery", fontName="Helvetica-Bold", fontSize=7.2, fillColor=AMBER)
     d.add(leg_ctrl)
     d.add(leg_free)
 
     bc = VerticalBarChart()
     bc.x = 16 * mm
-    bc.y = 8 * mm
-    bc.height = 35 * mm
+    bc.y = 7 * mm
+    bc.height = 28 * mm
     bc.width = 152 * mm
     bc.data = [ctrl_vals, free_vals]
     bc.categoryAxis.categoryNames = cities
@@ -250,8 +250,8 @@ def build_pdf() -> Path:
         ["6. Cancelled orders", f"{audit['cancelled_rows_excluded']:,} cancelled", "325,642 -> 316,981", "Filtered to status='DELIVERED' per cleaned delivered-order scope"],
     ]
     dq_table = [[Paragraph(c, cell_bold) for c in dq_raw[0]], *[[Paragraph(c, cell_p) for c in row] for row in dq_raw[1:]]]
-    story.append(styled_table(dq_table, col_widths=[42 * mm, 28 * mm, 33 * mm, 77 * mm], font_size=7.5))
-    story.append(Spacer(1, 5))
+    story.append(styled_table(dq_table, col_widths=[42 * mm, 28 * mm, 33 * mm, 77 * mm], font_size=7.0))
+    story.append(Spacer(1, 3))
 
     story.append(Paragraph("M2. Unit Economics Waterfall (Since Launch: Weeks 9–16)", h1))
     story.append(Paragraph(
@@ -267,10 +267,9 @@ def build_pdf() -> Path:
             f"Rs {r['store_cost_per_order']:.2f}", f"Rs {r['cm_per_order']:.2f}",
             f"Rs {r['cm_per_order_refund_100pct']:.2f}",
         ])
-    story.append(styled_table(ue_rows, col_widths=[20 * mm, 13 * mm, 16 * mm, 17 * mm, 18 * mm, 15 * mm, 13 * mm, 19 * mm, 22 * mm, 27 * mm], font_size=7.0))
-    story.append(Spacer(1, 3))
-    story.append(build_city_exp_bar_chart(ue_night_exp))
+    story.append(styled_table(ue_rows, col_widths=[20 * mm, 13 * mm, 16 * mm, 17 * mm, 18 * mm, 15 * mm, 13 * mm, 19 * mm, 22 * mm, 27 * mm], font_size=6.8))
     story.append(Spacer(1, 2))
+    story.append(build_city_exp_bar_chart(ue_night_exp))
 
     story.append(Paragraph("Promo Code Stacking Impact (Post-Launch Night vs. Day)", h2))
     promo_rows = [["Period", "Experiment Arm", "Promo Code", "Orders", "Arm Share %", "Avg Discount", "Avg Fee", "Var CM (Ex-Store)"]]
@@ -280,7 +279,7 @@ def build_pdf() -> Path:
             f"{r['share_within_arm_pct']:.1f}%", f"Rs {r['avg_discount']:.2f}",
             f"Rs {r['avg_delivery_fee']:.2f}", f"Rs {r['cm_before_store_per_order']:.2f}",
         ])
-    story.append(styled_table(promo_rows, col_widths=[16 * mm, 26 * mm, 22 * mm, 18 * mm, 22 * mm, 24 * mm, 22 * mm, 30 * mm], font_size=7.0))
+    story.append(styled_table(promo_rows, col_widths=[16 * mm, 26 * mm, 22 * mm, 18 * mm, 22 * mm, 24 * mm, 22 * mm, 30 * mm], font_size=6.8))
     story.append(PageBreak())
 
     # ==================== PAGE 3: M3 12 BUSINESS QUESTIONS ====================

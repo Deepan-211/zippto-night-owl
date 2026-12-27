@@ -31,6 +31,12 @@ st.markdown(
         gap: 0.85rem; margin: 0.6rem 0 1.2rem 0;
         border-top: 2px solid #18181B; border-bottom: 1px solid #D6D3CD; padding: 0.9rem 0;
     }
+    @media (max-width: 1024px) {
+        .kpi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+        .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
     .kpi-item { padding-right: 0.5rem; border-right: 1px solid #E4E1DA; }
     .kpi-item:last-child { border-right: none; }
     .kpi-label { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: #52525B; font-weight: 600; }
@@ -235,14 +241,39 @@ def main() -> None:
             st.plotly_chart(style_fig(fig_cm), width="stretch")
 
         st.subheader("City & Period Breakdown")
-        st.dataframe(cp_df, width="stretch", hide_index=True)
+        st.dataframe(
+            cp_df,
+            width="stretch",
+            hide_index=True,
+            column_config={
+                "orders": st.column_config.NumberColumn("Orders", format="%d"),
+                "net_gmv": st.column_config.NumberColumn("Net GMV", format="₹%.2f"),
+                "aov": st.column_config.NumberColumn("AOV", format="₹%.2f"),
+                "on_time_pct": st.column_config.NumberColumn("On-Time %", format="%.2f%%"),
+                "refund_rate_pct": st.column_config.NumberColumn("Refund %", format="%.2f%%"),
+                "allocated_store_cost": st.column_config.NumberColumn("Night Store Cost", format="₹%.2f"),
+                "cm_per_order": st.column_config.NumberColumn("Margin / Order", format="₹%.2f"),
+            },
+        )
 
         st.subheader("Store-Level Drill-Down (Filtered Slice)")
         drill_city = st.selectbox("Drill down into city stores", ["All Filtered Cities"] + selected_cities)
         store_df = data["store_df"]
         if drill_city != "All Filtered Cities":
             store_df = store_df[store_df["city"] == drill_city]
-        st.dataframe(store_df, width="stretch", hide_index=True)
+        st.dataframe(
+            store_df,
+            width="stretch",
+            hide_index=True,
+            column_config={
+                "orders": st.column_config.NumberColumn("Orders", format="%d"),
+                "net_gmv": st.column_config.NumberColumn("Net GMV", format="₹%.2f"),
+                "aov": st.column_config.NumberColumn("AOV", format="₹%.2f"),
+                "on_time_pct": st.column_config.NumberColumn("On-Time %", format="%.2f%%"),
+                "repeat_rate_pct": st.column_config.NumberColumn("Repeat %", format="%.2f%%"),
+                "var_cm_per_order": st.column_config.NumberColumn("Var CM / Order", format="₹%.2f"),
+            },
+        )
 
     # TAB 2: UNIT ECONOMICS
     with tabs[1]:
@@ -265,12 +296,13 @@ def main() -> None:
                 orientation="v", measure=measures, x=x, y=y,
                 text=[f"₹{v:+.2f}" if i in (1, 2, 3) else f"₹{net_rev if i==0 else net_rev+rider+pkg+store:.2f}" for i, v in enumerate(y)],
                 textposition="outside",
+                cliponaxis=False,
                 increasing={"marker": {"color": "#0F766E"}},
                 decreasing={"marker": {"color": "#B91C1C"}},
                 totals={"marker": {"color": "#1D4ED8" if not has_store else "#B91C1C"}},
             ))
-            fig.update_layout(title=title, yaxis_title="₹ per Order")
-            return style_fig(fig, height=370)
+            fig.update_layout(title=title, yaxis_title="₹ per Order", yaxis_range=[min(-35.0, (net_rev + rider + pkg + store) - 18), net_rev * 1.24])
+            return style_fig(fig, height=385)
 
         with col_w1:
             st.plotly_chart(build_waterfall(night_all, "Night Order Waterfall (-₹21.52 / order)", True), width="stretch")
@@ -299,8 +331,9 @@ def main() -> None:
                 labels={"hour_ist": "Hour (IST)", "orders": "Night Orders"},
                 color_discrete_sequence=["#0F766E"],
             )
-            fig_nh.update_traces(texttemplate="%{text:.1f}%", textposition="outside")
-            st.plotly_chart(style_fig(fig_nh, 320), width="stretch")
+            fig_nh.update_traces(texttemplate="%{text:.1f}%", textposition="outside", cliponaxis=False)
+            fig_nh.update_yaxes(range=[0, nh["orders"].max() * 1.18])
+            st.plotly_chart(style_fig(fig_nh, 340), width="stretch")
 
         with c_sim:
             st.subheader("CFO Policy Simulator (8-Week Night Impact)")
@@ -309,10 +342,11 @@ def main() -> None:
             if sim_cities:
                 sub = nce[nce["city"].isin(sim_cities)]
                 if sim_fee.startswith("Charge"):
-                    # Estimate at control variable margin per order & control run-rate scaled to 100% users
+                    # Estimate at control variable margin per order & control run-rate scaled to full 42k/20902 user base
+                    ctrl_scale = 42000.0 / 20902.0
                     ctrl_sub = sub[sub["experiment_group"] == "control"]
-                    est_orders = (ctrl_sub["night_orders"] * 2.0).sum()
-                    est_var_cm = (ctrl_sub["cm_before_store_per_order"] * ctrl_sub["night_orders"] * 2.0).sum()
+                    est_orders = (ctrl_sub["night_orders"] * ctrl_scale).sum()
+                    est_var_cm = (ctrl_sub["cm_before_store_per_order"] * ctrl_sub["night_orders"] * ctrl_scale).sum()
                 else:
                     est_orders = sub["night_orders"].sum()
                     est_var_cm = (sub["cm_before_store_per_order"] * sub["night_orders"]).sum()
@@ -321,6 +355,9 @@ def main() -> None:
                 st.metric("Projected 8-Week Night Orders", f"{est_orders:,.0f}")
                 st.metric("Projected Night Store Fixed Cost", f"₹{est_store_cost:,.0f}")
                 st.metric("Projected 8-Week Night Contribution Margin", f"₹{est_net_cm:,.0f}", delta=f"₹{est_net_cm/max(est_orders,1):,.2f}/order")
+
+        st.subheader("Unit Economics by Hour Band (Since Launch)")
+        st.dataframe(static["ue_hour"], width="stretch", hide_index=True)
 
         st.subheader("Promo Code Impact (NIGHT15 & SAVE15 Stacking)")
         st.dataframe(static["ue_promo"], width="stretch", hide_index=True)
