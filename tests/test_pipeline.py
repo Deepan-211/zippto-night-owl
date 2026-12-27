@@ -120,6 +120,14 @@ def test_streamlit_app_renders_cleanly():
     assert not at.exception, f"Streamlit raised exception: {at.exception}"
     assert len(at.title) == 1
 
+    # Verify every navigation view renders cleanly with zero runtime errors
+    options = list(at.sidebar.radio("nav_page").options)
+    for opt in options[1:]:
+        page_at = AppTest.from_file(Path(__file__).resolve().parent.parent / "app.py", default_timeout=30)
+        page_at.run()
+        page_at.sidebar.radio("nav_page").set_value(opt).run()
+        assert not page_at.exception, f"Exception on page {opt}: {page_at.exception}"
+
 
 def test_production_config_and_filter_validation():
     cfg = load_cost_config()
