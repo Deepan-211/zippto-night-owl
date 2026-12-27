@@ -2,6 +2,11 @@
 
 End-to-end data audit, unit economics waterfall, A/B experiment readout, 1-page CFO decision memo, and interactive Streamlit dashboard settling the **CFO vs. Growth** debate on Zippto's midnight–4 AM IST launch.
 
+**Live Links:**
+- **Interactive Dashboard:** https://zippto-night-owl-yen66ute5ktxgcyl2gkank.streamlit.app/
+- **Report PDF (CFO Memo + M1–M7 + Bonus):** [report/Zippto_Night_Owl_Report.pdf](report/Zippto_Night_Owl_Report.pdf)
+- **12 Business Questions & SQL:** [outputs/answer_table.md](outputs/answer_table.md) · [sql/12_questions.sql](sql/12_questions.sql)
+
 ## Key Verdict
 
 - **Overall Night Performance (Weeks 9–16):** 29,343 delivered night orders (16.89% of post-launch volume), **-₹21.52 contribution margin per order** (-₹6.32L over 8 weeks) vs. **+₹97.17/order** during the day.

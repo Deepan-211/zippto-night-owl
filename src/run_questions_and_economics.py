@@ -274,6 +274,24 @@ def run_all() -> None:
     """).df()
     ue_night_hourly.to_csv(OUT_DIR / "unit_economics_night_hourly.csv", index=False)
 
+    ue_promo = con.execute("""
+        SELECT
+            period,
+            experiment_group,
+            COALESCE(promo_code, 'NONE') AS promo_code,
+            COUNT(*) AS orders,
+            ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (PARTITION BY period, experiment_group), 2) AS share_within_arm_pct,
+            ROUND(AVG(gmv), 2) AS aov,
+            ROUND(AVG(discount), 2) AS avg_discount,
+            ROUND(AVG(delivery_fee), 2) AS avg_delivery_fee,
+            ROUND(AVG(net_revenue - rider_cost - packaging_cost), 2) AS cm_before_store_per_order
+        FROM orders_delivered
+        WHERE is_since_launch
+        GROUP BY 1, 2, 3
+        ORDER BY 1, 2, orders DESC
+    """).df()
+    ue_promo.to_csv(OUT_DIR / "unit_economics_promo.csv", index=False)
+
     con.close()
 
     print("=== ANSWER TABLE ===")

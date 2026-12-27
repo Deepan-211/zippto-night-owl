@@ -79,20 +79,22 @@ def load_static_outputs() -> dict:
         "ue_hour": pd.read_csv(out / "unit_economics_hour_band.csv"),
         "ue_night_city_exp": pd.read_csv(out / "unit_economics_night_city_exp.csv"),
         "ue_night_hourly": pd.read_csv(out / "unit_economics_night_hourly.csv"),
+        "ue_promo": pd.read_csv(out / "unit_economics_promo.csv"),
         "novelty": pd.read_csv(out / "experiment_weekly_novelty.csv"),
         "city_exp": pd.read_csv(out / "experiment_by_city.csv"),
         "forecast": pd.read_csv(out / "night_demand_forecast_4w.csv"),
     }
 
 
-def style_fig(fig: go.Figure, height: int = 360) -> go.Figure:
+def style_fig(fig: go.Figure, height: int = 385) -> go.Figure:
     fig.update_layout(
         height=height,
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         font=dict(color="#18181B", size=12),
-        margin=dict(l=20, r=20, t=42, b=25),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
+        title=dict(y=0.96, yanchor="top", x=0.0, xanchor="left"),
+        margin=dict(l=20, r=20, t=72, b=32),
+        legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0, title_text=""),
     )
     fig.update_xaxes(showgrid=False, linecolor="#D6D3CD")
     fig.update_yaxes(gridcolor="#E7E4DC", linecolor="#D6D3CD")
@@ -320,6 +322,9 @@ def main() -> None:
                 st.metric("Projected Night Store Fixed Cost", f"₹{est_store_cost:,.0f}")
                 st.metric("Projected 8-Week Night Contribution Margin", f"₹{est_net_cm:,.0f}", delta=f"₹{est_net_cm/max(est_orders,1):,.2f}/order")
 
+        st.subheader("Promo Code Impact (NIGHT15 & SAVE15 Stacking)")
+        st.dataframe(static["ue_promo"], width="stretch", hide_index=True)
+
     # TAB 3: EXPERIMENT & NOVELTY
     with tabs[2]:
         exp = static["exp"]
@@ -414,18 +419,27 @@ def main() -> None:
         st.subheader("Bonus 2: 4-Week Night Demand Forecast (Weeks 17–20)")
         fc = static["forecast"]
         fc_summary = pd.DataFrame(static["exp"]["bonus_4w_forecast_summary"])
-        fig_fc = px.line(
-            fc, x="date", y="predicted_night_orders", color="city",
-            color_discrete_map=PALETTE, title="Forecasted Daily Night Orders by City (Nov 23 – Dec 20, 2026)",
-            labels={"date": "Date", "predicted_night_orders": "Predicted Night Orders", "city": "City"},
+        fc_view = st.radio(
+            "Forecast Basis",
+            ["Organic Steady-State (Control Scaled — Post-Subsidy)", "Combined (All Users — Includes Novelty Decay)"],
+            horizontal=True,
         )
-        st.plotly_chart(style_fig(fig_fc, 340), width="stretch")
+        y_col = "predicted_organic_control_orders" if fc_view.startswith("Organic") else "predicted_night_orders"
+        fig_fc = px.line(
+            fc, x="date", y=y_col, color="city",
+            color_discrete_map=PALETTE, title="Forecasted Daily Night Orders by City (Nov 23 – Dec 20, 2026)",
+            labels={"date": "Date", y_col: "Predicted Night Orders", "city": "City"},
+        )
+        st.plotly_chart(style_fig(fig_fc, 360), width="stretch")
         st.dataframe(fc_summary, width="stretch", hide_index=True)
 
         st.subheader("Bonus 3: Ask the Data (Live DuckDB Query Assistant)")
         presets = [
             "What is the night contribution margin by city?",
             "Show night orders and AOV by city since launch",
+            "Which store has the lowest on-time % at night?",
+            "Compare NIGHT15 and SAVE15 promo codes since launch",
+            "Show Bengaluru night orders in week 12",
             "Compare night and day refund rate since launch",
             "What is the experiment lift per user for night orders?",
             "What is the repeat rate by city at night?",

@@ -302,11 +302,13 @@ def run_experiment_and_bonus() -> None:
     halo_obs_did = diff_means_ci(users_df.loc[ad_mask, "did_day_orders"].to_numpy(), users_df.loc[non_mask, "did_day_orders"].to_numpy())
 
     # 6. Bonus 2: 4-Week Night Demand Forecast (Weeks 17-20: Nov 23 - Dec 20, 2026)
+    # Fit both Combined (all users) and Control-only (steady-state post-subsidy demand, scaled 2x to full user base)
     daily_night = con.execute("""
         SELECT
             order_date_ist AS dt,
             city,
-            COUNT(*) AS night_orders
+            COUNT(*) AS night_orders,
+            COUNT(*) FILTER (WHERE experiment_group = 'control') AS ctrl_night_orders
         FROM orders_delivered
         WHERE is_since_launch AND period = 'Night'
         GROUP BY 1, 2
@@ -319,54 +321,60 @@ def run_experiment_and_bonus() -> None:
     forecast_summary = []
     future_dates = pd.date_range("2026-11-23", "2026-12-20", freq="D")  # 28 days = 4 weeks
 
+    def fit_predict(train_df: pd.DataFrame, col: str, target_dates: pd.DatetimeIndex, t_start: int):
+        X_tr = pd.get_dummies(train_df["dow"], prefix="dow", drop_first=True, dtype=float)
+        X_tr["t"] = train_df["t"].astype(float)
+        X_tr["const"] = 1.0
+        y_tr = train_df[col].to_numpy(dtype=float)
+        beta, _, _, _ = np.linalg.lstsq(X_tr.to_numpy(), y_tr, rcond=None)
+        resid_std = float(np.std(y_tr - X_tr.to_numpy() @ beta, ddof=X_tr.shape[1]))
+
+        pred_df = pd.DataFrame({"dow": target_dates.day_of_week, "t": np.arange(t_start, t_start + len(target_dates))})
+        X_pr = pd.get_dummies(pred_df["dow"], prefix="dow", drop_first=True, dtype=float)
+        for c_name in X_tr.columns:
+            if c_name not in X_pr.columns and c_name not in ("t", "const"):
+                X_pr[c_name] = 0.0
+        X_pr["t"] = pred_df["t"].astype(float)
+        X_pr["const"] = 1.0
+        X_pr = X_pr[X_tr.columns]
+        preds = np.maximum(0.0, X_pr.to_numpy() @ beta)
+        return preds, resid_std, float(beta[list(X_tr.columns).index("t")])
+
+    ctrl_scale = 42000.0 / 20902.0
     for city in sorted(daily_night["city"].unique()):
         cdf = daily_night[daily_night["city"] == city].set_index("dt").reindex(all_dates, fill_value=0).copy()
         cdf["t"] = np.arange(len(cdf))
         cdf["dow"] = cdf.index.day_of_week
-        # Fit trend + day-of-week additive model on 56 days; evaluate Week 8 holdout MAPE
+        cdf["ctrl_scaled_orders"] = cdf["ctrl_night_orders"] * ctrl_scale
         train = cdf.iloc[:49]
         val = cdf.iloc[49:]
 
-        def fit_predict(train_df: pd.DataFrame, target_dates: pd.DatetimeIndex, t_start: int):
-            X_tr = pd.get_dummies(train_df["dow"], prefix="dow", drop_first=True, dtype=float)
-            X_tr["t"] = train_df["t"].astype(float)
-            X_tr["const"] = 1.0
-            y_tr = train_df["night_orders"].to_numpy(dtype=float)
-            beta, _, _, _ = np.linalg.lstsq(X_tr.to_numpy(), y_tr, rcond=None)
-            resid_std = float(np.std(y_tr - X_tr.to_numpy() @ beta, ddof=X_tr.shape[1]))
-
-            pred_df = pd.DataFrame({"dow": target_dates.day_of_week, "t": np.arange(t_start, t_start + len(target_dates))})
-            X_pr = pd.get_dummies(pred_df["dow"], prefix="dow", drop_first=True, dtype=float)
-            for col in X_tr.columns:
-                if col not in X_pr.columns and col not in ("t", "const"):
-                    X_pr[col] = 0.0
-            X_pr["t"] = pred_df["t"].astype(float)
-            X_pr["const"] = 1.0
-            X_pr = X_pr[X_tr.columns]
-            preds = np.maximum(0.0, X_pr.to_numpy() @ beta)
-            return preds, resid_std, float(beta[list(X_tr.columns).index("t")])
-
-        val_preds, _, _ = fit_predict(train, val.index, 49)
+        val_preds, _, _ = fit_predict(train, "night_orders", val.index, 49)
         val_mape = float(np.mean(np.abs(val["night_orders"].to_numpy() - val_preds) / np.maximum(1.0, val["night_orders"].to_numpy())) * 100.0)
 
-        fut_preds, resid_std, daily_slope = fit_predict(cdf, future_dates, 56)
-        for dt, y_hat in zip(future_dates, fut_preds):
+        fut_preds, resid_std, daily_slope = fit_predict(cdf, "night_orders", future_dates, 56)
+        ctrl_preds, _, ctrl_slope = fit_predict(cdf, "ctrl_scaled_orders", future_dates, 56)
+        for dt, y_hat, y_ctrl in zip(future_dates, fut_preds, ctrl_preds):
             forecast_rows.append({
                 "date": dt.strftime("%Y-%m-%d"),
                 "week_num": int(((dt - pd.Timestamp("2026-08-03")).days // 7) + 1),
                 "city": city,
                 "predicted_night_orders": round(float(y_hat), 2),
+                "predicted_organic_control_orders": round(float(y_ctrl), 2),
                 "ci_95_low": round(max(0.0, float(y_hat - 1.96 * resid_std)), 2),
                 "ci_95_high": round(float(y_hat + 1.96 * resid_std), 2),
             })
 
         hist_total = int(cdf["night_orders"].sum())
         fut_total = float(fut_preds.sum())
+        ctrl_fut_total = float(ctrl_preds.sum())
         forecast_summary.append({
             "city": city,
             "last_8w_total_orders": hist_total,
             "next_4w_forecast_orders": round(fut_total, 0),
+            "next_4w_organic_control_orders": round(ctrl_fut_total, 0),
             "daily_trend_slope": round(daily_slope, 3),
+            "organic_control_daily_slope": round(ctrl_slope, 3),
             "week8_holdout_mape_pct": round(val_mape, 2),
             "projected_4w_store_cost_inr": 4 * 28 * 2300.0,
         })

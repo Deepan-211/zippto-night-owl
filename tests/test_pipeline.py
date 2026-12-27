@@ -66,6 +66,9 @@ def test_ask_data_presets():
     for prompt in [
         "What is the night contribution margin by city?",
         "Show night orders and AOV by city since launch",
+        "Which store has the lowest on-time % at night?",
+        "Compare NIGHT15 and SAVE15 promo codes since launch",
+        "Show Bengaluru night orders in week 12",
         "Compare night and day refund rate since launch",
         "What is the experiment lift per user for night orders?",
         "What is the repeat rate by city at night?",
@@ -74,6 +77,15 @@ def test_ask_data_presets():
         assert not out["df"].empty
         assert out["sql"]
     con.close()
+
+
+def test_promo_and_organic_forecast_outputs():
+    promo_df = pd.read_csv("outputs/unit_economics_promo.csv")
+    assert set(["NIGHT15", "SAVE15", "NONE"]).issubset(set(promo_df["promo_code"]))
+    exp_json = json.loads(Path("outputs/experiment_results.json").read_text(encoding="utf-8"))
+    fc = exp_json["bonus_4w_forecast_summary"]
+    assert len(fc) == 4
+    assert all("next_4w_organic_control_orders" in row for row in fc)
 
 
 def test_streamlit_app_renders_cleanly():

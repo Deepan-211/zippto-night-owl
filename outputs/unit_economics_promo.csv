@@ -1,0 +1,9 @@
+period,experiment_group,promo_code,orders,share_within_arm_pct,aov,avg_discount,avg_delivery_fee,cm_before_store_per_order
+Day,control,NONE,58733,82.13,574.18,0.0,15.0,99.5
+Day,control,SAVE15,12779,17.87,573.36,65.43,15.0,84.95
+Day,free_delivery,NONE,59818,82.09,576.72,0.0,15.0,100.07
+Day,free_delivery,SAVE15,13053,17.91,575.75,65.66,15.0,85.4
+Night,control,NONE,11109,81.75,474.27,0.0,25.0,64.34
+Night,control,NIGHT15,2480,18.25,475.78,60.13,25.0,51.44
+Night,free_delivery,NONE,12917,81.99,476.9,0.0,0.0,39.92
+Night,free_delivery,NIGHT15,2837,18.01,469.32,59.56,0.0,25.15
