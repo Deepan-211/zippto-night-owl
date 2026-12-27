@@ -1,0 +1,123 @@
+{
+  "raw_rows": 340249,
+  "utc_raw_rows": 102224,
+  "ist_raw_rows": 238025,
+  "non_canonical_city_raw_rows": 102359,
+  "duplicate_rows_removed_total": 3702,
+  "rows_after_dedup": 336547,
+  "test_rows_raw": 917,
+  "test_rows_removed_after_dedup": 900,
+  "rows_after_dedup_and_no_test": 335647,
+  "status_counts_after_dedup_no_test": {
+    "REFUNDED": 10005,
+    "DELIVERED": 316981,
+    "CANCELLED": 8661
+  },
+  "delivered_orders_clean_all_16_weeks": 316981,
+  "cancelled_rows_excluded": 8661,
+  "refund_rows_linked_via_order_id": 10005,
+  "city_spellings": [
+    {
+      "raw": "Bengaluru",
+      "clean": "Bengaluru",
+      "raw_rows": 80300
+    },
+    {
+      "raw": "Mumbai",
+      "clean": "Mumbai",
+      "raw_rows": 72839
+    },
+    {
+      "raw": "Gurugram",
+      "clean": "Gurugram",
+      "raw_rows": 42640
+    },
+    {
+      "raw": "Hyderabad",
+      "clean": "Hyderabad",
+      "raw_rows": 42111
+    },
+    {
+      "raw": "Bombay",
+      "clean": "Mumbai",
+      "raw_rows": 15687
+    },
+    {
+      "raw": "mumbai",
+      "clean": "Mumbai",
+      "raw_rows": 15577
+    },
+    {
+      "raw": "bengaluru ",
+      "clean": "Bengaluru",
+      "raw_rows": 11624
+    },
+    {
+      "raw": "Bangalore",
+      "clean": "Bengaluru",
+      "raw_rows": 11578
+    },
+    {
+      "raw": "BLR",
+      "clean": "Bengaluru",
+      "raw_rows": 11501
+    },
+    {
+      "raw": "Gurgaon",
+      "clean": "Gurugram",
+      "raw_rows": 9228
+    },
+    {
+      "raw": "gurugram",
+      "clean": "Gurugram",
+      "raw_rows": 9088
+    },
+    {
+      "raw": "hyderabad ",
+      "clean": "Hyderabad",
+      "raw_rows": 9041
+    },
+    {
+      "raw": "Hyd",
+      "clean": "Hyderabad",
+      "raw_rows": 9035
+    }
+  ],
+  "duplicate_breakdown": [
+    {
+      "status": "CANCELLED",
+      "is_test": false,
+      "raw_rows": 8762,
+      "distinct_ids": 8661,
+      "dup_removed": 101
+    },
+    {
+      "status": "CANCELLED",
+      "is_test": true,
+      "raw_rows": 31,
+      "distinct_ids": 30,
+      "dup_removed": 1
+    },
+    {
+      "status": "DELIVERED",
+      "is_test": false,
+      "raw_rows": 320442,
+      "distinct_ids": 316981,
+      "dup_removed": 3461
+    },
+    {
+      "status": "DELIVERED",
+      "is_test": true,
+      "raw_rows": 886,
+      "distinct_ids": 870,
+      "dup_removed": 16
+    },
+    {
+      "status": "REFUNDED",
+      "is_test": false,
+      "raw_rows": 10128,
+      "distinct_ids": 10005,
+      "dup_removed": 123
+    }
+  ]
+}

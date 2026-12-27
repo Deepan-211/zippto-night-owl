@@ -1,0 +1,86 @@
+"""Verification tests for Zippto Night Owl cleaning, SQL answers, unit economics, and dashboard."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import duckdb
+import pandas as pd
+
+from src.ask_data import answer_question
+from src.dashboard_queries import get_connection, query_filtered_summary
+from src.run_questions_and_economics import parse_named_queries
+
+
+def test_cleaning_audit_counts():
+    audit = json.loads(Path("outputs/cleaning_audit.json").read_text(encoding="utf-8"))
+    assert audit["raw_rows"] == 340249
+    assert audit["utc_raw_rows"] == 102224
+    assert audit["duplicate_rows_removed_total"] == 3702
+    assert audit["delivered_orders_clean_all_16_weeks"] == 316981
+
+
+def test_12_sql_queries_execute_and_match_margin():
+    con = duckdb.connect("data/zippto.duckdb", read_only=True)
+    queries = parse_named_queries(Path("sql/12_questions.sql").read_text(encoding="utf-8"))
+    assert len(queries) == 12
+    results = {name: con.execute(stmt).df() for name, stmt in queries}
+
+    assert int(results["q01_delivered_orders_16w"].iloc[0, 0]) == 316981
+    assert int(results["q10_duplicate_order_rows_removed"]["duplicate_order_rows_removed"].iloc[0]) == 3702
+    assert int(results["q11_raw_rows_in_utc"].iloc[0, 0]) == 102224
+
+    q6 = results["q06_contribution_margin_night_vs_day"].set_index("period")
+    assert round(float(q6.loc["Night", "contribution_margin_per_order"]), 2) == -21.52
+    assert round(float(q6.loc["Day", "contribution_margin_per_order"]), 2) == 97.17
+
+    q7 = results["q07_most_negative_city_night_margin"]
+    assert q7.iloc[0]["city"] == "Hyderabad"
+    assert round(float(q7.iloc[0]["contribution_margin_per_night_order"]), 2) == -52.14
+    con.close()
+
+
+def test_dashboard_queries_and_store_cost_parity():
+    con = get_connection()
+    all_cities = ["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"]
+    all_hours = [
+        "00:00-04:00 (Night)",
+        "06:00-12:00 (Morning)",
+        "12:00-17:00 (Afternoon)",
+        "17:00-22:00 (Evening)",
+        "22:00-24:00 (Late Day)",
+    ]
+    post_weeks = list(range(9, 17))
+    res = query_filtered_summary(con, all_cities, ["00:00-04:00 (Night)"], post_weeks, ["control", "free_delivery"])
+    assert not res["empty"]
+    assert res["kpis"]["orders"] == 29343
+    assert round(res["kpis"]["store_cost"], 2) == 2060800.0
+    assert round(res["kpis"]["cm_per_order"], 2) == -21.52
+
+    res_empty = query_filtered_summary(con, [], all_hours, post_weeks, ["control"])
+    assert res_empty["empty"]
+    con.close()
+
+
+def test_ask_data_presets():
+    con = get_connection()
+    for prompt in [
+        "What is the night contribution margin by city?",
+        "Show night orders and AOV by city since launch",
+        "Compare night and day refund rate since launch",
+        "What is the experiment lift per user for night orders?",
+        "What is the repeat rate by city at night?",
+    ]:
+        out = answer_question(con, prompt)
+        assert not out["df"].empty
+        assert out["sql"]
+    con.close()
+
+
+def test_streamlit_app_renders_cleanly():
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(Path(__file__).resolve().parent.parent / "app.py", default_timeout=30)
+    at.run()
+    assert not at.exception, f"Streamlit raised exception: {at.exception}"
+    assert len(at.title) == 1
+

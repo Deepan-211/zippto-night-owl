@@ -1,0 +1,9 @@
+[project]
+name = "zippto-night-owl"
+version = "1.0.0"
+description = "Zippto Night Owl unit economics, experiment analysis, and Streamlit dashboard"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

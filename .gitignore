@@ -1,0 +1,12 @@
+.venv/
+.agent/
+__pycache__/
+*.pyc
+.pytest_cache/
+zippto_night_owl_v1.1.zip
+dataset/orders.csv
+dataset/customers.csv
+dataset/experiment_assignment.csv
+dataset/riders.csv
+data/zippto.duckdb
+.DS_Store

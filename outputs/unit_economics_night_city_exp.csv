@@ -1,0 +1,9 @@
+city,experiment_group,night_orders,aov,avg_delivery_fee,net_rev_per_order,cm_before_store_per_order,city_store_cost_per_order,cm_after_city_store_per_order
+Bengaluru,control,4731,473.65,25.0,126.83,61.83,51.16,10.67
+Bengaluru,free_delivery,5339,480.58,0.0,103.37,38.37,51.16,-12.79
+Gurugram,control,2385,470.52,25.0,126.08,61.08,98.34,-37.26
+Gurugram,free_delivery,2854,472.12,0.0,101.49,36.49,98.34,-61.85
+Hyderabad,control,2406,480.8,25.0,128.28,63.28,101.8,-38.52
+Hyderabad,free_delivery,2655,475.86,0.0,102.31,37.31,101.8,-64.49
+Mumbai,control,4067,474.24,25.0,126.93,61.93,57.42,4.52
+Mumbai,free_delivery,4906,471.86,0.0,101.47,36.47,57.42,-20.95
