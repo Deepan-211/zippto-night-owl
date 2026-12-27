@@ -37,6 +37,10 @@ def style_fig(fig: go.Figure, height: int = 385) -> go.Figure:
     return fig
 
 
+def _fmt_inr(val: float) -> str:
+    return f"₹{val/1e6:,.2f}M" if abs(val) >= 1e6 else f"₹{val:,.0f}"
+
+
 def render_kpi_strip(kpis: dict) -> None:
     cm_cls = "pos" if kpis["cm_per_order"] >= 0 else "neg"
     st.markdown(
@@ -49,8 +53,8 @@ def render_kpi_strip(kpis: dict) -> None:
           </div>
           <div class="kpi-item">
             <div class="kpi-label">Net GMV</div>
-            <div class="kpi-val">₹{kpis['net_gmv']/1e6:,.2f}M</div>
-            <div class="kpi-sub">Gross ₹{kpis['gross_gmv']/1e6:,.2f}M · Refund {kpis['refund_rate_pct']:.2f}%</div>
+            <div class="kpi-val">{_fmt_inr(kpis['net_gmv'])}</div>
+            <div class="kpi-sub">Gross {_fmt_inr(kpis['gross_gmv'])} · Refund {kpis['refund_rate_pct']:.2f}%</div>
           </div>
           <div class="kpi-item">
             <div class="kpi-label">AOV (Gross GMV)</div>
@@ -107,6 +111,7 @@ def render_overview_view(data: dict, selected_cities: list[str]) -> None:
             text="cm_per_order",
         )
         fig_cm.add_hline(y=0, line_dash="dash", line_color="#18181B")
+        fig_cm.update_traces(cliponaxis=False)
         st.plotly_chart(style_fig(fig_cm), width="stretch")
 
     with st.expander("Inspect City & Store Drill-Down Tables", expanded=False):
@@ -211,9 +216,19 @@ def render_unit_economics_view(static: dict, cost_cfg: CostConfig) -> None:
             st.metric("Projected Night Store Fixed Cost", f"₹{est_store_cost:,.0f}")
             st.metric("Projected 8-Week Night Margin", f"₹{est_net_cm:,.0f}", delta=f"₹{est_net_cm/max(est_orders,1):,.2f}/order")
 
-    with st.expander("Inspect Supporting Tables (Hour Bands, City × Arm, Promo Stacking)", expanded=False):
-        t_hr, t_arm, t_promo = st.tabs(["By Hour Band", "City × Experiment Arm", "Promo Code Stacking"])
+    with st.expander("Inspect Supporting Tables & Night Hourly Drop-Off", expanded=False):
+        t_hr, t_arm, t_promo = st.tabs(["By Hour Band & Night Hours", "City × Experiment Arm", "Promo Code Stacking"])
         with t_hr:
+            nh = static["ue_night_hourly"]
+            fig_nh = px.bar(
+                nh, x="hour_ist", y="orders", text="share_of_night_orders_pct",
+                title="Night Hourly Drop-off: 71.8% of Night Orders Happen Before 02:00 AM",
+                labels={"hour_ist": "Hour (IST)", "orders": "Night Orders"},
+                color_discrete_sequence=["#0F766E"],
+            )
+            fig_nh.update_traces(texttemplate="%{text:.1f}%", textposition="outside", cliponaxis=False)
+            fig_nh.update_yaxes(range=[0, nh["orders"].max() * 1.18])
+            st.plotly_chart(style_fig(fig_nh, 300), width="stretch")
             st.dataframe(
                 static["ue_hour"], width="stretch", hide_index=True,
                 column_config={

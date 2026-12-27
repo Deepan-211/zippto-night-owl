@@ -1,4 +1,4 @@
-"""Generate publication-grade PDF report (Page 1 = 1-Page CFO Memo, Pages 2-5 = M1-M4, Charts, Full SQL, M7, Bonus)."""
+"""Generate publication-grade PDF report (Page 1 = 1-Page CFO Memo, Pages 2-7 = M1-M4, Charts, Full SQL, M7, Bonus)."""
 from __future__ import annotations
 
 import json
@@ -8,8 +8,7 @@ import pandas as pd
 from src.config import OUT_DIR, REPORT_DIR, SQL_PATH, parse_named_queries
 from reportlab.graphics.charts.barcharts import VerticalBarChart
 from reportlab.graphics.charts.lineplots import LinePlot
-from reportlab.graphics.charts.textlabels import Label
-from reportlab.graphics.shapes import Drawing, Line, String
+from reportlab.graphics.shapes import Drawing, String
 from reportlab.graphics.widgets.markers import makeMarker
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -23,10 +22,6 @@ from reportlab.platypus import (
     Table,
     TableStyle,
 )
-
-OUT_DIR = OUT_DIR
-REPORT_DIR = REPORT_DIR
-SQL_PATH = SQL_PATH
 
 INK = colors.HexColor("#18181B")
 MUTED = colors.HexColor("#52525B")
