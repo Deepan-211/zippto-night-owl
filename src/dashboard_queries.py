@@ -7,6 +7,7 @@ import pandas as pd
 
 ORDERS_PARQUET = Path("data/orders_delivered.parquet")
 STORE_NIGHTS_PARQUET = Path("data/store_nights_post.parquet")
+EXP_PARQUET = Path("data/experiment_assignment.parquet")
 STORES_CSV = Path("dataset/stores.csv")
 EXP_CSV = Path("dataset/experiment_assignment.csv")
 
@@ -18,7 +19,9 @@ def get_connection() -> duckdb.DuckDBPyConnection:
     con.execute(f"CREATE VIEW store_nights_post AS SELECT * FROM read_parquet('{STORE_NIGHTS_PARQUET.as_posix()}');")
     if STORES_CSV.exists():
         con.execute(f"CREATE VIEW stores AS SELECT * FROM read_csv_auto('{STORES_CSV.as_posix()}');")
-    if EXP_CSV.exists():
+    if EXP_PARQUET.exists():
+        con.execute(f"CREATE VIEW experiment_assignment AS SELECT * FROM read_parquet('{EXP_PARQUET.as_posix()}');")
+    elif EXP_CSV.exists():
         con.execute(f"CREATE VIEW experiment_assignment AS SELECT * FROM read_csv_auto('{EXP_CSV.as_posix()}');")
     return con
 

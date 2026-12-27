@@ -9,9 +9,9 @@
   "test_rows_removed_after_dedup": 900,
   "rows_after_dedup_and_no_test": 335647,
   "status_counts_after_dedup_no_test": {
-    "REFUNDED": 10005,
     "DELIVERED": 316981,
-    "CANCELLED": 8661
+    "CANCELLED": 8661,
+    "REFUNDED": 10005
   },
   "delivered_orders_clean_all_16_weeks": 316981,
   "cancelled_rows_excluded": 8661,

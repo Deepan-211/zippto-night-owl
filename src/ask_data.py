@@ -149,10 +149,11 @@ ORDER BY 1;
     if not group_cols and ("city" in q or "worst" in q or "best" in q or "most" in q):
         group_cols = ["city"]
 
-    # Exact store-cost night city view when asking about night city margin
+    # Exact store-cost night views when asking about margin post-launch
     include_store = ("margin" in q or "profit" in q or "burn" in q or "loss" in q or "store cost" in q)
-    if include_store and group_cols == ["city"] and period_cond == " AND period = 'Night'" and scope_cond == "is_since_launch":
-        sql = f"""
+    if include_store and scope_cond == "is_since_launch" and not store_filters and not promo_filters:
+        if group_cols == ["city"] and period_cond == " AND period = 'Night'":
+            sql = f"""
 WITH ord AS (
     SELECT city, COUNT(*) AS orders, SUM(gmv) AS gross_gmv, SUM(net_gmv) AS net_gmv,
            SUM(net_revenue) AS net_rev, SUM(rider_cost) AS rider_cost, SUM(packaging_cost) AS pkg_cost
@@ -177,12 +178,70 @@ FROM ord o
 JOIN sc s ON o.city = s.city
 ORDER BY contribution_margin_per_order ASC;
 """.strip()
-        df = con.execute(sql).df()
-        return {
-            "summary": f"Night unit economics by city ({scope_label}), including ₹2,300/night fixed store costs.",
-            "sql": sql,
-            "df": df,
-        }
+            df = con.execute(sql).df()
+            return {
+                "summary": f"Night unit economics by city ({scope_label}), including ₹2,300/night fixed store costs.",
+                "sql": sql,
+                "df": df,
+            }
+        if group_cols == ["period"] and not cities:
+            sql = f"""
+WITH ord AS (
+    SELECT period, COUNT(*) AS orders, SUM(gmv) AS gross_gmv, SUM(net_gmv) AS net_gmv,
+           SUM(net_revenue) AS net_rev, SUM(rider_cost) AS rider_cost, SUM(packaging_cost) AS pkg_cost
+    FROM orders_delivered
+    WHERE {where_sql}
+    GROUP BY period
+),
+sc AS (
+    SELECT 'Night' AS period, SUM(night_store_cost_inr) AS store_cost FROM store_nights_post
+)
+SELECT
+    o.period,
+    o.orders,
+    ROUND(o.net_gmv, 2) AS net_gmv_inr,
+    ROUND(o.gross_gmv / o.orders, 2) AS aov_inr,
+    ROUND(COALESCE(s.store_cost, 0.0) / o.orders, 2) AS store_cost_per_order,
+    ROUND((o.net_rev - o.rider_cost - o.pkg_cost - COALESCE(s.store_cost, 0.0)) / o.orders, 2) AS contribution_margin_per_order,
+    ROUND(o.net_rev - o.rider_cost - o.pkg_cost - COALESCE(s.store_cost, 0.0), 2) AS total_contribution_margin_inr
+FROM ord o
+LEFT JOIN sc s ON o.period = s.period
+ORDER BY o.period;
+""".strip()
+            df = con.execute(sql).df()
+            return {
+                "summary": f"Night vs. Day contribution margin ({scope_label}), including ₹2,300/night fixed store costs.",
+                "sql": sql,
+                "df": df,
+            }
+        if not group_cols and period_cond == " AND period = 'Night'":
+            sc_where = f"city IN ({', '.join(repr(c) for c in cities)})" if cities else "TRUE"
+            sql = f"""
+WITH ord AS (
+    SELECT COUNT(*) AS orders, SUM(gmv) AS gross_gmv, SUM(net_gmv) AS net_gmv,
+           SUM(net_revenue) AS net_rev, SUM(rider_cost) AS rider_cost, SUM(packaging_cost) AS pkg_cost
+    FROM orders_delivered
+    WHERE {where_sql}
+),
+sc AS (
+    SELECT SUM(night_store_cost_inr) AS store_cost FROM store_nights_post WHERE {sc_where}
+)
+SELECT
+    o.orders,
+    ROUND(o.net_gmv, 2) AS net_gmv_inr,
+    ROUND(o.gross_gmv / o.orders, 2) AS aov_inr,
+    ROUND(sc.store_cost / o.orders, 2) AS store_cost_per_order,
+    ROUND((o.net_rev - o.rider_cost - o.pkg_cost - sc.store_cost) / o.orders, 2) AS contribution_margin_per_order,
+    ROUND(o.net_rev - o.rider_cost - o.pkg_cost - sc.store_cost, 2) AS total_contribution_margin_inr
+FROM ord o CROSS JOIN sc;
+""".strip()
+            df = con.execute(sql).df()
+            cm_val = float(df["contribution_margin_per_order"].iloc[0])
+            return {
+                "summary": f"Night contribution margin ({scope_label}): ₹{cm_val:,.2f}/order across {int(df['orders'].iloc[0]):,} orders (including ₹2,300/night store overhead).",
+                "sql": sql,
+                "df": df,
+            }
 
     sel_cols = ["COALESCE(promo_code, 'NONE') AS promo_code" if c == "promo_code" else c for c in group_cols]
     grp_select = (", ".join(sel_cols) + ",\n    ") if sel_cols else ""

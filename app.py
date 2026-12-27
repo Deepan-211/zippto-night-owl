@@ -301,7 +301,8 @@ def main() -> None:
                 decreasing={"marker": {"color": "#B91C1C"}},
                 totals={"marker": {"color": "#1D4ED8" if not has_store else "#B91C1C"}},
             ))
-            fig.update_layout(title=title, yaxis_title="₹ per Order", yaxis_range=[min(-35.0, (net_rev + rider + pkg + store) - 18), net_rev * 1.24])
+            y_low = min(-35.0, (net_rev + rider + pkg + store) - 18) if has_store else 0.0
+            fig.update_layout(title=title, yaxis_title="₹ per Order", yaxis_range=[y_low, net_rev * 1.24])
             return style_fig(fig, height=385)
 
         with col_w1:
@@ -319,7 +320,20 @@ def main() -> None:
         )
         fig_nce.add_hline(y=0, line_dash="dash", line_color="#18181B")
         st.plotly_chart(style_fig(fig_nce), width="stretch")
-        st.dataframe(nce, width="stretch", hide_index=True)
+        st.dataframe(
+            nce,
+            width="stretch",
+            hide_index=True,
+            column_config={
+                "night_orders": st.column_config.NumberColumn("Night Orders", format="%d"),
+                "aov": st.column_config.NumberColumn("AOV", format="₹%.2f"),
+                "avg_delivery_fee": st.column_config.NumberColumn("Avg Fee", format="₹%.2f"),
+                "net_rev_per_order": st.column_config.NumberColumn("Net Rev / Ord", format="₹%.2f"),
+                "cm_before_store_per_order": st.column_config.NumberColumn("Var CM (Ex-Store)", format="₹%.2f"),
+                "city_store_cost_per_order": st.column_config.NumberColumn("Store Cost / Ord", format="₹%.2f"),
+                "cm_after_city_store_per_order": st.column_config.NumberColumn("Net CM / Ord", format="₹%.2f"),
+            },
+        )
 
         c_hr, c_sim = st.columns([1.1, 1.0])
         with c_hr:
@@ -357,10 +371,36 @@ def main() -> None:
                 st.metric("Projected 8-Week Night Contribution Margin", f"₹{est_net_cm:,.0f}", delta=f"₹{est_net_cm/max(est_orders,1):,.2f}/order")
 
         st.subheader("Unit Economics by Hour Band (Since Launch)")
-        st.dataframe(static["ue_hour"], width="stretch", hide_index=True)
+        st.dataframe(
+            static["ue_hour"],
+            width="stretch",
+            hide_index=True,
+            column_config={
+                "orders": st.column_config.NumberColumn("Orders", format="%d"),
+                "aov_gmv": st.column_config.NumberColumn("AOV", format="₹%.2f"),
+                "net_revenue_per_order": st.column_config.NumberColumn("Net Rev / Ord", format="₹%.2f"),
+                "rider_cost_per_order": st.column_config.NumberColumn("Rider / Ord", format="₹%.2f"),
+                "packaging_cost_per_order": st.column_config.NumberColumn("Pkg / Ord", format="₹%.2f"),
+                "allocated_night_store_cost_per_order": st.column_config.NumberColumn("Store / Ord", format="₹%.2f"),
+                "cm_before_store_per_order": st.column_config.NumberColumn("Var CM / Ord", format="₹%.2f"),
+                "cm_after_store_per_order": st.column_config.NumberColumn("Net CM / Ord", format="₹%.2f"),
+            },
+        )
 
         st.subheader("Promo Code Impact (NIGHT15 & SAVE15 Stacking)")
-        st.dataframe(static["ue_promo"], width="stretch", hide_index=True)
+        st.dataframe(
+            static["ue_promo"],
+            width="stretch",
+            hide_index=True,
+            column_config={
+                "orders": st.column_config.NumberColumn("Orders", format="%d"),
+                "share_within_arm_pct": st.column_config.NumberColumn("Arm Share %", format="%.2f%%"),
+                "aov": st.column_config.NumberColumn("AOV", format="₹%.2f"),
+                "avg_discount": st.column_config.NumberColumn("Avg Discount", format="₹%.2f"),
+                "avg_delivery_fee": st.column_config.NumberColumn("Avg Fee", format="₹%.2f"),
+                "cm_before_store_per_order": st.column_config.NumberColumn("Var CM (Ex-Store)", format="₹%.2f"),
+            },
+        )
 
     # TAB 3: EXPERIMENT & NOVELTY
     with tabs[2]:

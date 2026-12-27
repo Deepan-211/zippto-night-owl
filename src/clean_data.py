@@ -209,6 +209,7 @@ def build_clean_dataset() -> dict:
     con.execute(f"COPY orders_delivered TO '{OUT_DATA_DIR / 'orders_delivered.parquet'}' (FORMAT PARQUET);")
     con.execute(f"COPY refunds_clean TO '{OUT_DATA_DIR / 'refunds_clean.parquet'}' (FORMAT PARQUET);")
     con.execute(f"COPY store_nights_post TO '{OUT_DATA_DIR / 'store_nights_post.parquet'}' (FORMAT PARQUET);")
+    con.execute(f"COPY experiment_assignment TO '{OUT_DATA_DIR / 'experiment_assignment.parquet'}' (FORMAT PARQUET);")
 
     # Detailed city-spelling breakdown for M1 audit log
     city_spelling_breakdown = con.execute("""

@@ -64,6 +64,8 @@ def test_dashboard_queries_and_store_cost_parity():
 def test_ask_data_presets():
     con = get_connection()
     for prompt in [
+        "What is the night contribution margin?",
+        "Compare night and day contribution margin",
         "What is the night contribution margin by city?",
         "Show night orders and AOV by city since launch",
         "Which store has the lowest on-time % at night?",
@@ -76,7 +78,17 @@ def test_ask_data_presets():
         out = answer_question(con, prompt)
         assert not out["df"].empty
         assert out["sql"]
+
+    night_cm = answer_question(con, "What is the night contribution margin?")
+    assert round(float(night_cm["df"]["contribution_margin_per_order"].iloc[0]), 2) == -21.52
     con.close()
+
+
+def test_cloud_parquet_and_markdown_table():
+    assert Path("data/experiment_assignment.parquet").exists()
+    md_lines = Path("outputs/answer_table.md").read_text(encoding="utf-8").splitlines()
+    q7_line = [ln for ln in md_lines if ln.startswith("| 7 |")][0]
+    assert "\\|" in q7_line
 
 
 def test_promo_and_organic_forecast_outputs():

@@ -134,8 +134,10 @@ def run_all() -> None:
         "|---|---|---|---|",
     ]
     for r in answer_rows:
+        q_cell = str(r["question"]).replace("|", "\\|")
+        a_cell = str(r["answer"]).replace("|", "\\|")
         single_line_sql = " ".join(r["sql_query"].split()).replace("|", "\\|")
-        md_lines.append(f"| {r['question_num']} | {r['question']} | {r['answer']} | `{single_line_sql}` |")
+        md_lines.append(f"| {r['question_num']} | {q_cell} | {a_cell} | `{single_line_sql}` |")
     (OUT_DIR / "answer_table.md").write_text("\n".join(md_lines) + "\n", encoding="utf-8")
     (OUT_DIR / "questions_raw.json").write_text(json.dumps(raw_results, indent=2, default=str), encoding="utf-8")
 

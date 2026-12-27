@@ -21,12 +21,12 @@ Settle the internal debate between **Finance (CFO)** and **Growth** on Zippto's 
 ## 3. Deliverables & Architecture
 | Requirement | Artifact |
 |---|---|
-| M1: Data Quality Audit | `src/audit_and_clean.py`, `outputs/cleaning_audit.json`, Parquet/DuckDB tables |
-| M2: Unit Economics | `src/unit_economics.py`, `outputs/unit_economics.csv` |
+| M1: Data Quality Audit | `src/clean_data.py`, `outputs/cleaning_audit.json`, `data/*.parquet` |
+| M2: Unit Economics | `src/run_questions_and_economics.py`, `outputs/unit_economics_*.csv` |
 | M3: 12 Business Questions | `sql/12_questions.sql`, `outputs/answer_table.csv` & `outputs/answer_table.md` |
-| M4: Experiment Readout | `src/experiment_analysis.py`, `outputs/experiment_results.json` |
+| M4: Experiment Readout | `src/experiment_and_bonus.py`, `outputs/experiment_results.json` |
 | M5: Live Dashboard | `app.py` (Streamlit + Plotly, filters, drill-down, Ask-the-Data tab) |
-| M6: 1-Page CFO Memo | Included in `report/Zippto_Night_Owl_Report.pdf` & `report/CFO_Memo.md` |
+| M6: 1-Page CFO Memo | `report/Zippto_Night_Owl_Report.pdf` (Page 1) & `report/CFO_Memo.md` |
 | M7: AI Judgment | Documented in `report/Zippto_Night_Owl_Report.pdf` |
-| Bonus | Halo effect (daytime lift), 4-week demand forecast, Ask-the-Data chat |
-| Verification | `tests/test_pipeline.py` (pytest verifying counts, SQL parity, margin math) |
+| Bonus | Halo effect, 4-week organic/combined forecast, `src/ask_data.py` |
+| Verification | `tests/test_pipeline.py` (pytest verifying counts, SQL parity, margin math, `AppTest`) |
