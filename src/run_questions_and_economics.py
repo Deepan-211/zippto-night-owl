@@ -3,33 +3,13 @@ from __future__ import annotations
 
 import csv
 import json
-import re
 from pathlib import Path
 import duckdb
 import pandas as pd
 
-DB_PATH = Path("data/zippto.duckdb")
-SQL_PATH = Path("sql/12_questions.sql")
-OUT_DIR = Path("outputs")
+from src.config import DATA_DIR, OUT_DIR, SQL_PATH, parse_named_queries
 
-
-def parse_named_queries(sql_text: str) -> list[tuple[str, str]]:
-    """Split sql/12_questions.sql into (query_name, sql_statement) pairs."""
-    blocks = re.split(r"--\s*name:\s*([a-zA-Z0-9_]+)\s*\n", sql_text)
-    queries: list[tuple[str, str]] = []
-    # blocks[0] is header; then alternating name, body
-    for i in range(1, len(blocks), 2):
-        name = blocks[i].strip()
-        body = blocks[i + 1].strip()
-        # Strip trailing comment blocks for next question if any
-        lines = []
-        for ln in body.splitlines():
-            if ln.strip().startswith("-- Q"):
-                break
-            lines.append(ln)
-        stmt = "\n".join(lines).strip().rstrip(";") + ";"
-        queries.append((name, stmt))
-    return queries
+DB_PATH = DATA_DIR / "zippto.duckdb"
 
 
 def format_answer(q_num: int, df: pd.DataFrame) -> str:

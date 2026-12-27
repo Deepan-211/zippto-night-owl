@@ -7,7 +7,18 @@ import pandas as pd
 
 
 def answer_question(con: duckdb.DuckDBPyConnection, question: str) -> dict:
-    """Translate a natural-language business question into a live DuckDB query and concise answer."""
+    """Translate a natural-language business question into a live DuckDB query with safe error handling."""
+    try:
+        return _answer_question_impl(con, question)
+    except duckdb.Error as exc:
+        return {
+            "summary": f"Could not execute query for that phrasing ({exc}). Try asking by city, store, promo code, week, or day/night.",
+            "sql": "",
+            "df": pd.DataFrame(),
+        }
+
+
+def _answer_question_impl(con: duckdb.DuckDBPyConnection, question: str) -> dict:
     q = question.lower().strip()
     if not q:
         return {

@@ -2,12 +2,24 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 import duckdb
 
-DATA_DIR = Path("dataset")
-OUT_DATA_DIR = Path("data")
-OUT_DIR = Path("outputs")
+from src.config import (
+    ALLOWED_STATUSES,
+    CANONICAL_CITIES,
+    DATA_DIR as OUT_DATA_DIR,
+    DATA_END_DATE,
+    DATA_START_DATE,
+    DATASET_DIR as DATA_DIR,
+    LAUNCH_START_DATE,
+    LAUNCH_TIMESTAMP_IST,
+    OUT_DIR,
+    load_cost_config,
+)
+
+logger = logging.getLogger(__name__)
 
 CITY_CANONICAL_SQL = """
 CASE
@@ -30,6 +42,7 @@ END
 
 def build_clean_dataset() -> dict:
     """Audit raw orders, persist cleaned DuckDB views/tables + Parquet, and return audit metrics."""
+    cost_cfg = load_cost_config()
     OUT_DATA_DIR.mkdir(parents=True, exist_ok=True)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     db_path = OUT_DATA_DIR / "zippto.duckdb"
@@ -66,6 +79,19 @@ def build_clean_dataset() -> dict:
             (is_test = 'True') AS is_test
         FROM read_csv_auto('{DATA_DIR / 'orders.csv'}', all_varchar=true);
     """)
+
+    # Fail-fast data contract assertions on canonical city & order status
+    bad_cities = con.execute(
+        f"SELECT DISTINCT city FROM orders_raw WHERE city NOT IN ({', '.join(repr(c) for c in CANONICAL_CITIES)})"
+    ).fetchall()
+    if bad_cities:
+        raise ValueError(f"Unmapped canonical city values encountered: {[r[0] for r in bad_cities]}")
+
+    bad_statuses = con.execute(
+        f"SELECT DISTINCT status FROM orders_raw WHERE status NOT IN ({', '.join(repr(s) for s in ALLOWED_STATUSES)})"
+    ).fetchall()
+    if bad_statuses:
+        raise ValueError(f"Unexpected order status values encountered: {[r[0] for r in bad_statuses]}")
 
     # Audit metrics before cleaning
     raw_rows = con.execute("SELECT COUNT(*) FROM orders_raw").fetchone()[0]
@@ -126,7 +152,7 @@ def build_clean_dataset() -> dict:
     """)
 
     # Cleaned delivered orders enriched with refund amount, hour cost, night/day flag, and experiment group
-    con.execute("""
+    con.execute(f"""
         CREATE TABLE orders_delivered AS
         SELECT
             o.order_id,
@@ -148,8 +174,8 @@ def build_clean_dataset() -> dict:
                 WHEN EXTRACT(HOUR FROM o.created_at_ist) BETWEEN 17 AND 21 THEN '17:00-22:00 (Evening)'
                 ELSE '22:00-24:00 (Late Day)'
             END AS hour_band,
-            (o.created_at_ist >= TIMESTAMP '2026-09-28 00:00:00') AS is_since_launch,
-            (DATE_DIFF('day', DATE '2026-08-03', CAST(o.created_at_ist AS DATE)) // 7 + 1)::INTEGER AS week_num,
+            (o.created_at_ist >= TIMESTAMP '{LAUNCH_TIMESTAMP_IST}') AS is_since_launch,
+            (DATE_DIFF('day', DATE '{DATA_START_DATE}', CAST(o.created_at_ist AS DATE)) // 7 + 1)::INTEGER AS week_num,
             o.source_system,
             o.gmv,
             o.discount,
@@ -161,9 +187,9 @@ def build_clean_dataset() -> dict:
             COALESCE(ref.refunded_gmv, 0.0) AS refunded_gmv,
             (ref.refunded_gmv IS NOT NULL) AS is_refunded,
             o.gmv - COALESCE(ref.refunded_gmv, 0.0) AS net_gmv,
-            0.22 * (o.gmv - o.discount) + o.delivery_fee AS net_revenue,
+            {cost_cfg.gross_margin_on_goods} * (o.gmv - o.discount) + o.delivery_fee AS net_revenue,
             cr.rider_cost_per_order AS rider_cost,
-            7.0 AS packaging_cost,
+            {cost_cfg.packaging_cost_per_order} AS packaging_cost,
             e.experiment_group
         FROM orders_no_test o
         JOIN cost_rider_by_hour cr
@@ -178,11 +204,11 @@ def build_clean_dataset() -> dict:
     delivered_rows = con.execute("SELECT COUNT(*) FROM orders_delivered").fetchone()[0]
 
     # Store-night grid (16 night-enabled stores x 56 nights = 896 store-nights)
-    con.execute("""
+    con.execute(f"""
         CREATE TABLE store_nights_post AS
         WITH nights AS (
             SELECT CAST(d AS DATE) AS night_date
-            FROM generate_series(DATE '2026-09-28', DATE '2026-11-22', INTERVAL '1 day') AS t(d)
+            FROM generate_series(DATE '{LAUNCH_START_DATE}', DATE '{DATA_END_DATE}', INTERVAL '1 day') AS t(d)
         ),
         ns AS (
             SELECT store_id, city FROM stores WHERE night_enabled = true
@@ -197,9 +223,9 @@ def build_clean_dataset() -> dict:
             ns.store_id,
             ns.city,
             n.night_date,
-            (DATE_DIFF('day', DATE '2026-08-03', n.night_date) // 7 + 1)::INTEGER AS week_num,
+            (DATE_DIFF('day', DATE '{DATA_START_DATE}', n.night_date) // 7 + 1)::INTEGER AS week_num,
             COALESCE(o.night_orders, 0) AS night_orders,
-            2300.0 AS night_store_cost_inr
+            {cost_cfg.night_store_cost_per_store_per_night_inr} AS night_store_cost_inr
         FROM ns
         CROSS JOIN nights n
         LEFT JOIN ord o ON ns.store_id = o.store_id AND n.night_date = o.night_date;
@@ -252,9 +278,10 @@ def build_clean_dataset() -> dict:
 
     (OUT_DIR / "cleaning_audit.json").write_text(json.dumps(audit, indent=2), encoding="utf-8")
     con.close()
-    print(json.dumps(audit, indent=2))
+    logger.info("Cleaned %s raw rows -> %s delivered orders.", f"{raw_rows:,}", f"{delivered_rows:,}")
     return audit
 
 
 if __name__ == "__main__":
-    build_clean_dataset()
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    print(json.dumps(build_clean_dataset(), indent=2))

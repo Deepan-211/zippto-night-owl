@@ -5,10 +5,11 @@ import json
 from pathlib import Path
 import duckdb
 import pandas as pd
+import pytest
 
 from src.ask_data import answer_question
+from src.config import load_cost_config, parse_named_queries
 from src.dashboard_queries import get_connection, query_filtered_summary
-from src.run_questions_and_economics import parse_named_queries
 
 
 def test_cleaning_audit_counts():
@@ -20,14 +21,25 @@ def test_cleaning_audit_counts():
 
 
 def test_12_sql_queries_execute_and_match_margin():
-    con = duckdb.connect("data/zippto.duckdb", read_only=True)
     queries = parse_named_queries(Path("sql/12_questions.sql").read_text(encoding="utf-8"))
     assert len(queries) == 12
-    results = {name: con.execute(stmt).df() for name, stmt in queries}
+
+    db_file = Path("data/zippto.duckdb")
+    if db_file.exists():
+        con = duckdb.connect(str(db_file), read_only=True)
+        results = {name: con.execute(stmt).df() for name, stmt in queries}
+        assert int(results["q10_duplicate_order_rows_removed"]["duplicate_order_rows_removed"].iloc[0]) == 3702
+        assert int(results["q11_raw_rows_in_utc"].iloc[0, 0]) == 102224
+    else:
+        # In CI (without gitignored raw CSVs / zippto.duckdb), verify Q1-Q9 & Q12 against committed Parquet
+        con = get_connection()
+        results = {
+            name: con.execute(stmt).df()
+            for name, stmt in queries
+            if name not in ("q10_duplicate_order_rows_removed", "q11_raw_rows_in_utc")
+        }
 
     assert int(results["q01_delivered_orders_16w"].iloc[0, 0]) == 316981
-    assert int(results["q10_duplicate_order_rows_removed"]["duplicate_order_rows_removed"].iloc[0]) == 3702
-    assert int(results["q11_raw_rows_in_utc"].iloc[0, 0]) == 102224
 
     q6 = results["q06_contribution_margin_night_vs_day"].set_index("period")
     assert round(float(q6.loc["Night", "contribution_margin_per_order"]), 2) == -21.52
@@ -107,4 +119,18 @@ def test_streamlit_app_renders_cleanly():
     at.run()
     assert not at.exception, f"Streamlit raised exception: {at.exception}"
     assert len(at.title) == 1
+
+
+def test_production_config_and_filter_validation():
+    cfg = load_cost_config()
+    assert cfg.gross_margin_on_goods == 0.22
+    assert cfg.packaging_cost_per_order == 7.0
+    assert cfg.night_store_cost_per_store_per_night_inr == 2300.0
+
+    con = get_connection()
+    with pytest.raises(ValueError, match="Invalid city"):
+        query_filtered_summary(con, ["InvalidCity"], ["00:00-04:00 (Night)"], [9], ["control"])
+    with pytest.raises(ValueError, match="Invalid week"):
+        query_filtered_summary(con, ["Bengaluru"], ["00:00-04:00 (Night)"], [99], ["control"])
+    con.close()
 

@@ -54,11 +54,8 @@ End-to-end data audit, unit economics waterfall, A/B experiment readout, 1-page 
    ```bash
    pytest -v
    ```
-3. **Rebuild everything from the raw dataset zip:**
+3. **Rebuild everything from the raw dataset zip (single command):**
    Place raw CSVs in `dataset/` and run:
    ```bash
-   python src/clean_data.py
-   python src/run_questions_and_economics.py
-   python src/experiment_and_bonus.py
-   python src/generate_report.py
+   python -m src.run_pipeline
    ```

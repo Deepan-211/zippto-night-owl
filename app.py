@@ -10,6 +10,12 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from src.ask_data import answer_question
+from src.config import (
+    ALLOWED_EXPERIMENT_GROUPS,
+    ALLOWED_HOUR_BANDS,
+    CANONICAL_CITIES,
+    load_cost_config,
+)
 from src.dashboard_queries import get_connection, query_filtered_summary
 
 st.set_page_config(
@@ -74,6 +80,16 @@ def load_db() -> duckdb.DuckDBPyConnection:
     return get_connection()
 
 
+@st.cache_data(ttl=3600)
+def get_cached_summary(
+    cities: tuple[str, ...],
+    hour_bands: tuple[str, ...],
+    weeks: tuple[int, ...],
+    exp_groups: tuple[str, ...],
+) -> dict:
+    return query_filtered_summary(load_db(), list(cities), list(hour_bands), list(weeks), list(exp_groups))
+
+
 @st.cache_data
 def load_static_outputs() -> dict:
     out = Path("outputs")
@@ -110,6 +126,7 @@ def style_fig(fig: go.Figure, height: int = 385) -> go.Figure:
 def main() -> None:
     con = load_db()
     static = load_static_outputs()
+    cost_cfg = load_cost_config()
 
     st.title("Zippto Night Owl: Midnight-to-4 AM Launch Readout")
     st.markdown(
@@ -135,28 +152,27 @@ def main() -> None:
             wk_range = st.slider("Week Range", 1, 16, (9, 16))
             selected_weeks = list(range(wk_range[0], wk_range[1] + 1))
 
-        all_cities = ["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"]
+        all_cities = list(CANONICAL_CITIES)
         selected_cities = st.multiselect("City", all_cities, default=all_cities)
 
-        all_hour_bands = [
-            "00:00-04:00 (Night)",
-            "06:00-12:00 (Morning)",
-            "12:00-17:00 (Afternoon)",
-            "17:00-22:00 (Evening)",
-            "22:00-24:00 (Late Day)",
-        ]
+        all_hour_bands = list(ALLOWED_HOUR_BANDS)
         selected_hours = st.multiselect("Hour Band", all_hour_bands, default=all_hour_bands)
 
-        all_groups = ["control", "free_delivery"]
+        all_groups = list(ALLOWED_EXPERIMENT_GROUPS)
         selected_groups = st.multiselect("Experiment Group", all_groups, default=all_groups)
 
         st.divider()
         st.caption(
             "Night = 00:00–04:00 IST. Launch = 28 Sep 2026 (Week 9). "
-            "Night store overhead = ₹2,300/store-night across 16 night-enabled stores."
+            f"Night store overhead = ₹{cost_cfg.night_store_cost_per_store_per_night_inr:,.0f}/store-night across 16 night-enabled stores."
         )
 
-    data = query_filtered_summary(con, selected_cities, selected_hours, selected_weeks, selected_groups)
+    data = get_cached_summary(
+        tuple(sorted(selected_cities)),
+        tuple(sorted(selected_hours)),
+        tuple(sorted(selected_weeks)),
+        tuple(sorted(selected_groups)),
+    )
 
     if data.get("empty"):
         st.warning("No orders match the current filter selection. Broaden your filters in the sidebar.")
@@ -287,7 +303,7 @@ def main() -> None:
             n_ord = df_sub["orders"].sum()
             net_rev = (df_sub["net_revenue_per_order"] * df_sub["orders"]).sum() / n_ord
             rider = -(df_sub["rider_cost_per_order"] * df_sub["orders"]).sum() / n_ord
-            pkg = -7.0
+            pkg = -cost_cfg.packaging_cost_per_order
             store = -(df_sub["store_cost_per_order"] * df_sub["orders"]).sum() / n_ord if has_store else 0.0
             measures = ["absolute", "relative", "relative", "relative", "total"]
             x = ["Net Revenue", "Rider Cost", "Packaging", "Night Store Cost", "Contribution Margin"]
@@ -364,7 +380,7 @@ def main() -> None:
                 else:
                     est_orders = sub["night_orders"].sum()
                     est_var_cm = (sub["cm_before_store_per_order"] * sub["night_orders"]).sum()
-                est_store_cost = len(sim_cities) * 4 * 56 * 2300.0
+                est_store_cost = len(sim_cities) * 4 * 56 * cost_cfg.night_store_cost_per_store_per_night_inr
                 est_net_cm = est_var_cm - est_store_cost
                 st.metric("Projected 8-Week Night Orders", f"{est_orders:,.0f}")
                 st.metric("Projected Night Store Fixed Cost", f"₹{est_store_cost:,.0f}")

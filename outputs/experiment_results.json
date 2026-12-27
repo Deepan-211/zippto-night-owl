@@ -250,7 +250,7 @@
       "freq_lift_pct": 36.5735,
       "freq_lift_ci_95_low": 26.6106,
       "freq_lift_ci_95_high": 46.5364,
-      "freq_p_value": 5.607615646672936e-17,
+      "freq_p_value": 5.607615646672935e-17,
       "free_conv_pct": 8.5743,
       "control_conv_pct": 6.6118,
       "conv_lift_pct": 29.6812
@@ -295,7 +295,7 @@
       "freq_lift_pct": 14.4234,
       "freq_lift_ci_95_low": 5.9266,
       "freq_lift_ci_95_high": 22.9203,
-      "freq_p_value": 0.00037884475040407734,
+      "freq_p_value": 0.0003788447504040773,
       "free_conv_pct": 7.4841,
       "control_conv_pct": 6.7458,
       "conv_lift_pct": 10.9455
@@ -325,7 +325,7 @@
       "freq_lift_pct": 12.5093,
       "freq_lift_ci_95_low": 4.2092,
       "freq_lift_ci_95_high": 20.8094,
-      "freq_p_value": 0.0017452125101610934,
+      "freq_p_value": 0.001745212510161093,
       "free_conv_pct": 7.541,
       "control_conv_pct": 6.8893,
       "conv_lift_pct": 9.4597
@@ -393,7 +393,7 @@
       "free_orders_per_user": 0.712369,
       "control_orders_per_user": 0.644867,
       "lift_pct": 10.4676,
-      "p_value": 0.05576614786711853,
+      "p_value": 0.05576614786711859,
       "free_var_cm_per_user": 26.578418,
       "control_var_cm_per_user": 40.805699,
       "var_cm_diff_per_user": -14.227281
@@ -405,7 +405,7 @@
       "free_orders_per_user": 0.768123,
       "control_orders_per_user": 0.650304,
       "lift_pct": 18.1175,
-      "p_value": 2.0505058669062258e-05,
+      "p_value": 2.0505058669062275e-05,
       "free_var_cm_per_user": 28.009953,
       "control_var_cm_per_user": 40.27484,
       "var_cm_diff_per_user": -12.264887
@@ -474,7 +474,7 @@
         5.8598
       ],
       "t_stat": -1.7014,
-      "p_value": 0.08889780166648435
+      "p_value": 0.0888978016664843
     },
     "night_adopters_count": 8968,
     "non_adopters_count": 33032

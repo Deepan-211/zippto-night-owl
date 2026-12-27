@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 import pandas as pd
+
+from src.config import OUT_DIR, REPORT_DIR, SQL_PATH, parse_named_queries
 from reportlab.graphics.charts.barcharts import VerticalBarChart
 from reportlab.graphics.charts.lineplots import LinePlot
 from reportlab.graphics.charts.textlabels import Label
@@ -23,9 +24,9 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-OUT_DIR = Path("outputs")
-REPORT_DIR = Path("report")
-SQL_PATH = Path("sql/12_questions.sql")
+OUT_DIR = OUT_DIR
+REPORT_DIR = REPORT_DIR
+SQL_PATH = SQL_PATH
 
 INK = colors.HexColor("#18181B")
 MUTED = colors.HexColor("#52525B")
@@ -141,21 +142,6 @@ def build_novelty_line_chart(novelty_df: pd.DataFrame) -> Drawing:
     d.add(String(20 * mm, 37 * mm, "+36.6% (Wk 1)", fontName="Helvetica-Bold", fontSize=7, fillColor=RED))
     d.add(String(142 * mm, 19 * mm, "-0.03% (Wk 8)", fontName="Helvetica-Bold", fontSize=7, fillColor=RED))
     return d
-
-
-def parse_named_queries(sql_text: str) -> list[tuple[str, str]]:
-    blocks = re.split(r"--\s*name:\s*([a-zA-Z0-9_]+)\s*\n", sql_text)
-    queries: list[tuple[str, str]] = []
-    for i in range(1, len(blocks), 2):
-        name = blocks[i].strip()
-        body = blocks[i + 1].strip()
-        lines = []
-        for ln in body.splitlines():
-            if ln.strip().startswith("-- Q"):
-                break
-            lines.append(ln)
-        queries.append((name, "\n".join(lines).strip().rstrip(";") + ";"))
-    return queries
 
 
 def build_pdf() -> Path:
