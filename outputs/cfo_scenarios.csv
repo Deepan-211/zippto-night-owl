@@ -1,0 +1,5 @@
+scenario,projected_8w_orders,var_cm_before_store_inr,night_store_cost_inr,net_cm_8w_inr,net_cm_per_order_inr
+"1. Status Quo (50% Free Delivery, 4 Cities)",29343,1429294.28,2060800.0,-631505.72,-21.52
+"2. End Free Delivery (Rs 25 Fee, All 4 Cities)",27305,1692527.5,2060800.0,-368272.5,-13.49
+3. End Free Delivery + BLR & MUM Only (Recommended),17678,1093878.85,1030400.0,63478.85,3.59
+4. End Free Delivery + Bengaluru Only,9506,587778.43,515200.0,72578.43,7.63

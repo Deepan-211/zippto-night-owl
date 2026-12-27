@@ -84,6 +84,7 @@ def load_static_outputs() -> dict:
         "ue_night_city_exp": pd.read_csv(OUT_DIR / "unit_economics_night_city_exp.csv"),
         "ue_night_hourly": pd.read_csv(OUT_DIR / "unit_economics_night_hourly.csv"),
         "ue_promo": pd.read_csv(OUT_DIR / "unit_economics_promo.csv"),
+        "cfo_scenarios": pd.read_csv(OUT_DIR / "cfo_scenarios.csv"),
         "novelty": pd.read_csv(OUT_DIR / "experiment_weekly_novelty.csv"),
         "city_exp": pd.read_csv(OUT_DIR / "experiment_by_city.csv"),
         "forecast": pd.read_csv(OUT_DIR / "night_demand_forecast_4w.csv"),

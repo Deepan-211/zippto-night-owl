@@ -217,7 +217,7 @@ def render_unit_economics_view(static: dict, cost_cfg: CostConfig) -> None:
             st.metric("Projected 8-Week Night Margin", f"₹{est_net_cm:,.0f}", delta=f"₹{est_net_cm/max(est_orders,1):,.2f}/order")
 
     with st.expander("Inspect Supporting Tables & Night Hourly Drop-Off", expanded=False):
-        t_hr, t_arm, t_promo = st.tabs(["By Hour Band & Night Hours", "City × Experiment Arm", "Promo Code Stacking"])
+        t_hr, t_arm, t_promo, t_scen = st.tabs(["By Hour Band & Night Hours", "City × Experiment Arm", "Promo Code Stacking", "8-Week Policy Scenarios"])
         with t_hr:
             nh = static["ue_night_hourly"]
             fig_nh = px.bar(
@@ -264,7 +264,18 @@ def render_unit_economics_view(static: dict, cost_cfg: CostConfig) -> None:
                     "aov": st.column_config.NumberColumn("AOV", format="₹%.2f"),
                     "avg_discount": st.column_config.NumberColumn("Avg Discount", format="₹%.2f"),
                     "avg_delivery_fee": st.column_config.NumberColumn("Avg Fee", format="₹%.2f"),
-                    "cm_before_store_per_order": st.column_config.NumberColumn("Var CM (Ex-Store)", format="₹%.2f"),
+                "cm_before_store_per_order": st.column_config.NumberColumn("Var CM (Ex-Store)", format="₹%.2f"),
+                },
+            )
+        with t_scen:
+            st.dataframe(
+                static["cfo_scenarios"], width="stretch", hide_index=True,
+                column_config={
+                    "projected_8w_orders": st.column_config.NumberColumn("Projected Orders", format="%d"),
+                    "var_cm_before_store_inr": st.column_config.NumberColumn("Var CM (Ex-Store)", format="₹%,.0f"),
+                    "night_store_cost_inr": st.column_config.NumberColumn("Store Cost", format="₹%,.0f"),
+                    "net_cm_8w_inr": st.column_config.NumberColumn("8W Net CM", format="₹%,.0f"),
+                    "net_cm_per_order_inr": st.column_config.NumberColumn("CM / Order", format="₹%.2f"),
                 },
             )
 
@@ -340,6 +351,13 @@ def render_data_quality_and_questions_view(static: dict) -> None:
             {"Step": "6. Exclude CANCELLED", "Rows": audit["delivered_orders_clean_all_16_weeks"], "Delta": -audit["cancelled_rows_excluded"], "Issue & Fix": "Excluded 8,661 CANCELLED rows per delivered-order scope"},
         ]
         st.dataframe(pd.DataFrame(dq_rows), width="stretch", hide_index=True)
+        c_dup, c_city = st.columns(2)
+        with c_dup:
+            st.markdown("**Duplicate Breakdown by Status & Test Flag**")
+            st.dataframe(pd.DataFrame(audit["duplicate_breakdown"]), width="stretch", hide_index=True)
+        with c_city:
+            st.markdown("**Raw City Spelling Normalization (13 Variants)**")
+            st.dataframe(pd.DataFrame(audit["city_spellings"]), width="stretch", hide_index=True)
 
 
 def render_halo_and_forecast_view(static: dict) -> None:

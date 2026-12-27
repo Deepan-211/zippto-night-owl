@@ -106,6 +106,10 @@ def test_cloud_parquet_and_markdown_table():
 def test_promo_and_organic_forecast_outputs():
     promo_df = pd.read_csv("outputs/unit_economics_promo.csv")
     assert set(["NIGHT15", "SAVE15", "NONE"]).issubset(set(promo_df["promo_code"]))
+    hb_df = pd.read_csv("outputs/unit_economics_hour_band.csv")
+    assert {"discount_per_order", "delivery_fee_per_order", "cm_after_store_per_order"}.issubset(set(hb_df.columns))
+    scen_df = pd.read_csv("outputs/cfo_scenarios.csv")
+    assert len(scen_df) == 4
     exp_json = json.loads(Path("outputs/experiment_results.json").read_text(encoding="utf-8"))
     fc = exp_json["bonus_4w_forecast_summary"]
     assert len(fc) == 4

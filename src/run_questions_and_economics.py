@@ -189,6 +189,8 @@ def run_all() -> None:
             o.period,
             o.orders,
             ROUND(o.gross_gmv / o.orders, 2) AS aov_gmv,
+            ROUND(o.total_discount / o.orders, 2) AS discount_per_order,
+            ROUND(o.total_delivery_fee / o.orders, 2) AS delivery_fee_per_order,
             ROUND(o.total_net_revenue / o.orders, 2) AS net_revenue_per_order,
             ROUND(o.total_rider_cost / o.orders, 2) AS rider_cost_per_order,
             ROUND(o.total_packaging_cost / o.orders, 2) AS packaging_cost_per_order,
@@ -273,6 +275,53 @@ def run_all() -> None:
         ORDER BY 1, 2, orders DESC
     """).df()
     ue_promo.to_csv(OUT_DIR / "unit_economics_promo.csv", index=False)
+
+    # 8-week CFO strategic policy scenarios (Control scaled to 42,000 users = 42000/20902)
+    ctrl_scale = 42000.0 / 20902.0
+    ctrl_all = ue_night_by_city_exp[ue_night_by_city_exp["experiment_group"] == "control"]
+    ctrl_bm = ctrl_all[ctrl_all["city"].isin(["Bengaluru", "Mumbai"])]
+    ctrl_blr = ctrl_all[ctrl_all["city"] == "Bengaluru"]
+    store_cost_per_city = 4 * 56 * 2300.0
+
+    def _scen(name: str, orders: float, var_cm: float, n_cities: int) -> dict:
+        sc = n_cities * store_cost_per_city
+        net_cm = var_cm - sc
+        return {
+            "scenario": name,
+            "projected_8w_orders": round(orders),
+            "var_cm_before_store_inr": round(var_cm, 2),
+            "night_store_cost_inr": round(sc, 2),
+            "net_cm_8w_inr": round(net_cm, 2),
+            "net_cm_per_order_inr": round(net_cm / orders, 2),
+        }
+
+    scenarios = pd.DataFrame([
+        _scen(
+            "1. Status Quo (50% Free Delivery, 4 Cities)",
+            float(ue_night_by_city_exp["night_orders"].sum()),
+            float((ue_night_by_city_exp["cm_before_store_per_order"] * ue_night_by_city_exp["night_orders"]).sum()),
+            4,
+        ),
+        _scen(
+            "2. End Free Delivery (Rs 25 Fee, All 4 Cities)",
+            float(ctrl_all["night_orders"].sum() * ctrl_scale),
+            float((ctrl_all["cm_before_store_per_order"] * ctrl_all["night_orders"] * ctrl_scale).sum()),
+            4,
+        ),
+        _scen(
+            "3. End Free Delivery + BLR & MUM Only (Recommended)",
+            float(ctrl_bm["night_orders"].sum() * ctrl_scale),
+            float((ctrl_bm["cm_before_store_per_order"] * ctrl_bm["night_orders"] * ctrl_scale).sum()),
+            2,
+        ),
+        _scen(
+            "4. End Free Delivery + Bengaluru Only",
+            float(ctrl_blr["night_orders"].sum() * ctrl_scale),
+            float((ctrl_blr["cm_before_store_per_order"] * ctrl_blr["night_orders"] * ctrl_scale).sum()),
+            1,
+        ),
+    ])
+    scenarios.to_csv(OUT_DIR / "cfo_scenarios.csv", index=False)
 
     con.close()
 
